@@ -61,6 +61,9 @@ import Observation
         Store.shared.data.prefs.timerMode = self.mode
         if !Store.isTesting {
             Blocker.shared.engage()
+#if os(macOS)
+            ArdiaFocus.shared.beginSession()
+#endif
             FloatingTimer.show()
             if prefs.playOnFocus { Music.shared.play() }
             loop = Task { [weak self] in
@@ -71,6 +74,9 @@ import Observation
     private func heartbeat() {
         let now = Date(), dt = now.timeIntervalSince(last); last = now
         tick(dt > 5 ? 0 : dt) // a sleeping Mac is not focus time
+#if os(macOS)
+        ArdiaFocus.shared.setWorkActive(active && phase == .work && !paused)
+#endif
         if phase == .work && !paused && dt <= 5 { Tracker.sample(dt, into: &activity) }
         if let e = exitAt, now >= e { finish() }
     }
@@ -89,9 +95,18 @@ import Observation
     }
     func togglePause() {
         paused.toggle()
+#if os(macOS)
+        if !Store.isTesting { ArdiaFocus.shared.setWorkActive(active && phase == .work && !paused) }
+#endif
         if !Store.isTesting && prefs.playOnFocus { paused ? Music.shared.pause() : Music.shared.play() }
     }
-    func skipBreak() { guard phase == .rest else { return }; phaseLeft = 0; tick(0) }
+    func skipBreak() {
+        guard phase == .rest else { return }
+        phaseLeft = 0; tick(0)
+#if os(macOS)
+        if !Store.isTesting { ArdiaFocus.shared.setWorkActive(active && phase == .work && !paused) }
+#endif
+    }
     /// Ends now, or starts the wait when strict blocking is on.
     func requestStop() {
         if Blocker.shared.engaged && prefs.exitDelay > 0 && !Store.isTesting { exitAt = Date().addingTimeInterval(Double(prefs.exitDelay)) }
@@ -103,6 +118,9 @@ import Observation
         guard active else { return }
         loop?.cancel(); loop = nil
         phase = .idle; paused = false; exitAt = nil
+#if os(macOS)
+        if !Store.isTesting { ArdiaFocus.shared.endSession() }
+#endif
         if !Store.isTesting { Blocker.shared.release(); FloatingTimer.hide(); if prefs.playOnFocus { Music.shared.pause() } }
         if worked >= 60 {
             let s = Session(title: title.isEmpty ? "Focus" : title, goalID: goalID, taskID: taskID, start: start, seconds: worked, pausedSeconds: pausedFor, distractions: distractions, activity: activity.isEmpty ? nil : Array(activity.values))
