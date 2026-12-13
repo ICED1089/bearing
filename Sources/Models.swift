@@ -223,7 +223,7 @@ extension Color {
         let r = resolve(in: EnvironmentValues()); func c(_ x: Float) -> Int { Int((max(0, min(1, x)) * 255).rounded()) }
         return String(format: "#%02X%02X%02X", c(r.red), c(r.green), c(r.blue))
     }
-    var ink: Color { mix(with: .primary, by: 0.4) }
+    var ink: Color { if #available(macOS 15, iOS 18, *) { mix(with: .primary, by: 0.4) } else { opacity(0.85) } }
 }
 
 // MARK: - Store
@@ -263,9 +263,7 @@ extension Color {
         saveTask = Task { try? await Task.sleep(for: .milliseconds(300)); if !Task.isCancelled { saveNow(); publishWidgets() } }
     }
     private func publishWidgets() {
-        #if os(iOS)
-        WidgetBridge.publish()
-        #endif
+        if !Store.isTesting { WidgetBridge.publish() }
     }
     // ponytail: whole-file JSON save; move to SQLite if data ever reaches tens of MB
     func saveNow() { guard !Self.isTesting else { return }; if let d = try? Self.encoder.encode(data) { try? d.write(to: file, options: .atomic) } }

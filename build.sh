@@ -3,7 +3,7 @@
 # ./build.sh [--open] [--dmg] [--test]
 set -euo pipefail
 cd "$(dirname "$0")"
-V=2.5.1
+V=2.6.0
 A="$HOME/Applications/Bearing.app"
 B="build/Bearing"
 mkdir -p build
@@ -11,7 +11,10 @@ mkdir -p build
 GOOGLE_ID=""; GOOGLE_SECRET=""
 [ -f google-client.local ] && . ./google-client.local
 echo "enum GoogleClient { static let id = \"$GOOGLE_ID\", secret = \"$GOOGLE_SECRET\" }" > build/GoogleClient.swift
-swiftc -O -parse-as-library -swift-version 5 -target arm64-apple-macos26 Sources/*.swift build/GoogleClient.swift -o "$B"
+# macOS 14 and later; Liquid Glass shows on 26+. Release DMGs also carry an Intel slice for older Macs.
+SW="swiftc -O -parse-as-library -swift-version 5 Sources/*.swift iOS/Shared/Shared.swift build/GoogleClient.swift"
+$SW -target arm64-apple-macos14 -o "$B"
+if [[ " $* " == *" --dmg "* ]]; then $SW -target x86_64-apple-macos14 -o "$B-x86"; lipo -create "$B" "$B-x86" -output "$B-u"; mv "$B-u" "$B"; rm "$B-x86"; fi
 
 rm -rf "$A"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
 cp "$B" "$A/Contents/MacOS/Bearing"
@@ -31,7 +34,7 @@ cat > "$A/Contents/Info.plist" <<EOF
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>Bearing</string><key>CFBundleURLSchemes</key><array><string>bearing</string></array></dict></array>
 <key>CFBundleShortVersionString</key><string>$V</string>
 <key>CFBundleVersion</key><string>$V</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Bearing shows your calendar and saves time blocks to it.</string>
@@ -40,9 +43,15 @@ cat > "$A/Contents/Info.plist" <<EOF
 <key>NSAppleEventsUsageDescription</key><string>Bearing plays and pauses Spotify or Apple Music during focus sessions.</string>
 </dict></plist>
 EOF
+# Desktop widgets: an Xcode-built extension inside the app, sharing a team-prefixed app group.
+(cd iOS && xcodegen generate -q && xcodebuild -project Bearing.xcodeproj -scheme BearingMacWidgets -configuration Release -derivedDataPath ../build/xc CODE_SIGNING_ALLOWED=NO ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO -quiet build) || exit 1
+mkdir -p "$A/Contents/PlugIns"; rm -rf "$A/Contents/PlugIns/BearingWidgets.appex"
+cp -R build/xc/Build/Products/Release/BearingWidgets.appex "$A/Contents/PlugIns/"
 # A stable identity keeps Keychain and firewall approvals across rebuilds; ad-hoc signing makes macOS ask again every build.
 ID=${ID:-$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | sed 's/.*"\(.*\)"/\1/')}
-codesign -fs "${ID:--}" "$A"
+codesign -fs "${ID:--}" --entitlements iOS/Widgets/MacWidgets.entitlements "$A/Contents/PlugIns/BearingWidgets.appex"
+printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.application-groups</key><array><string>9556SWHS6Q.com.tapariapurv.bearing</string></array></dict></plist>' > build/app.entitlements
+codesign -fs "${ID:--}" --entitlements build/app.entitlements "$A"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$A"
 
 for arg in "$@"; do case "$arg" in

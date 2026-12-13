@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if let i = args.firstIndex(of: "--snapshot"), i + 2 < args.count { Snapshot.run(dir: args[i + 1], dark: args[i + 2] == "dark"); return }
             Blocker.shared.clearStale()
-            Todoist.shared.start(); Agents.shared.start()
+            Todoist.shared.start(); Agents.shared.start(); FocusBeacon.shared.start(); WidgetBridge.publish()
             Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { await Sync.pull() } }   // brings in web and remote-agent changes
             if GoogleCalendar.shared.connected { GoogleCalendar.shared.start(); Task { await Sync.pull() } }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -100,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MenuBarExtra {
             MenuBarView().bearingStyle()
         } label: {
-            if focus.active { Text(focus.display).monospacedDigit() } else { Image(systemName: "safari") }
+            if focus.active { Label(focus.display, systemImage: focus.phase == .rest ? "cup.and.saucer" : "timer").monospacedDigit().labelStyle(.titleAndIcon) } else { Image(systemName: "safari") }
         }
         .menuBarExtraStyle(.window)
     }
@@ -167,12 +167,16 @@ struct MenuBarView: View {
     var body: some View {
         @Bindable var s = store
         VStack(alignment: .leading, spacing: 8) {
-            hero(s)
+            VStack(alignment: .leading, spacing: 8) { hero(s) }.padding(10).card()
             TextField("Add a task", text: $quick).field().onSubmit { store.quickAdd(quick, as: .task); quick = "" }
             ParseHint(text: quick)
             Divider()
             ScrollView {
-                VStack(alignment: .leading, spacing: 6) { agenda; ForEach(openTasks.filter { ($0.due ?? .distantFuture) >= Date().startOfDay.adding(days: 1) }.prefix(8)) { taskRow($0) } }
+                let later = openTasks.filter { ($0.due ?? .distantFuture) >= Date().startOfDay.adding(days: 1) }.prefix(8)
+                VStack(alignment: .leading, spacing: 6) {
+                    header("Today"); agenda
+                    if !later.isEmpty { header("Later").padding(.top, 4); ForEach(later) { taskRow($0) } }
+                }
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 200).fixedSize(horizontal: false, vertical: true)
@@ -199,9 +203,18 @@ struct MenuBarView: View {
                 Spacer()
                 Text(focus.display).font(.app(size: 28, weight: .semibold)).monospacedDigit().foregroundStyle(store.goal(focus.goalID).map { goalColor($0.color) } ?? Color.primary)
             }
+            if focus.mode != .stopwatch {
+                let total = max(1, focus.phase == .rest ? focus.restLength : focus.workLength)
+                ProgressView(value: 1 - min(1, focus.phaseLeft / total)).tint(store.goal(focus.goalID).map { goalColor($0.color) } ?? Color.brand)
+            }
             TimerButtons()
         } else {
-            HStack {
+            HStack(spacing: 10) {
+                ZStack {
+                    Circle().stroke(Color.brand.opacity(0.18), lineWidth: 4)
+                    Circle().trim(from: 0, to: Double(store.dayScore) / 100).stroke(Color.brand, style: .init(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+                    Text("\(store.dayScore)").font(.app(size: 12, weight: .semibold)).monospacedDigit()
+                }.frame(width: 36, height: 36).accessibilityLabel("Day score \(store.dayScore)")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(nextBlock.map { "Next: \($0.title)" } ?? "Nothing planned").font(.app(.headline)).lineLimit(1)
                     Text(nextBlock.map { "\($0.start.formatted(.dateTime.weekday().hour().minute())) to \($0.end.clock)" } ?? "\(hm(focusedToday)) focused today").font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
@@ -277,6 +290,7 @@ struct MenuBarView: View {
         }
     }
 
+    private func header(_ t: String) -> some View { Text(t.uppercased()).font(.app(size: 10, weight: .semibold)).foregroundStyle(.secondary).kerning(0.6) }
     private func empty(_ t: String) -> some View { Text(t).font(.app(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 60) }
     private func icon(_ name: String, _ label: String, on: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {

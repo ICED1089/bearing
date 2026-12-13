@@ -64,7 +64,7 @@ struct PhoneRoot: View {
         .onOpenURL { u in if let t = ["today": "Today", "tasks": "Tasks", "focus": "Focus", "coach": "Coach"][u.host ?? ""] { tab = t } }
         .onChange(of: "\(focus.phase)\(focus.paused)\(focus.title)\(focus.cycle)", initial: true) { LiveFocus.sync() }
         .task {
-            WidgetBridge.publish()
+            WatchLink.shared.start(); WidgetBridge.publish()
             if Store.isTesting, CommandLine.arguments.contains("--focus") { focus.begin(title: "Outline chapter 7", goal: store.data.goals.first?.id, task: nil) }   // screenshots of the Live Activity
         }
         .bearingStyle()
@@ -108,6 +108,12 @@ struct PhoneRoot: View {
                     }
                 }
                 .tabViewStyle(.sidebarAdaptable)   // iPhone Duo open and iPad: a sidebar; closed: the tab bar
-                .tabBarMinimizeBehavior(.onScrollDown)
+                .minimizeOnScroll()
+    }
+}
+
+private extension View {
+    @ViewBuilder func minimizeOnScroll() -> some View {
+        if #available(iOS 26, *) { tabBarMinimizeBehavior(.onScrollDown) } else { self }
     }
 }

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bearing",
+  "version": "2.6.0",
+  "identifier": "com.tapariapurv.bearing",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "windows": [{ "title": "Bearing", "url": "app/index.html", "width": 1360, "height": 860, "minWidth": 380, "minHeight": 500 }],
+    "security": { "csp": "default-src 'self'; connect-src 'self' https://bearing-planner.vercel.app; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" }, "nsis": { "installMode": "currentUser" } }
+  }
+}

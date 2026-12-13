@@ -1,5 +1,5 @@
 import SwiftUI
-#if canImport(ActivityKit)
+#if os(iOS)
 import ActivityKit
 #endif
 
@@ -13,7 +13,11 @@ struct WidgetSnap: Codable {
     var due = 0
     var tasks: [String] = []
     var blocks: [Item] = []      // upcoming, soonest first
+    #if os(macOS)
+    static let group = "9556SWHS6Q.com.tapariapurv.bearing"   // team-prefixed: no provisioning profile needed on the Mac
+    #else
     static let group = "group.com.tapariapurv.bearing"
+    #endif
     static func load() -> WidgetSnap {
         guard let d = UserDefaults(suiteName: group)?.data(forKey: "snap"), let s = try? JSONDecoder().decode(WidgetSnap.self, from: d) else { return .sample }
         return s
@@ -24,7 +28,7 @@ struct WidgetSnap: Codable {
                                    blocks: [Item(title: "Outline chapter 7", start: .now.addingTimeInterval(1800), end: .now.addingTimeInterval(7200), color: "#38BDF8")])
 }
 
-#if canImport(ActivityKit)
+#if os(iOS)
 /// A running focus session on the Lock Screen and in the Dynamic Island.
 struct FocusAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {

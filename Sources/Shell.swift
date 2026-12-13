@@ -80,12 +80,11 @@ struct Shell: View {
         .padding(.top, 4)
         .background(Color.chrome.ignoresSafeArea())
         .toolbar {
-            ToolbarItem(placement: .navigation) { sidebarButton }.sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .principal) { ModeSwitch() }.sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .primaryAction) { TopActions() }.sharedBackgroundVisibility(.hidden)
+            ToolbarItem(placement: .navigation) { sidebarButton }.noGlass()
+            ToolbarItem(placement: .principal) { ModeSwitch() }.noGlass()
+            ToolbarItem(placement: .primaryAction) { TopActions() }.noGlass()
         }
-        .toolbar(removing: .title)
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .bareToolbar()
         #else
         .background(Color.chrome)
         .ignoresSafeArea(edges: .top)

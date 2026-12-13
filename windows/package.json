@@ -1,0 +1,2 @@
+{ "name": "bearing-windows", "private": true, "scripts": { "build": "node prepare.mjs && tauri build", "dev": "node prepare.mjs && tauri dev" },
+  "devDependencies": { "@tauri-apps/cli": "^2.9.0" } }

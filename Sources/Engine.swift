@@ -492,6 +492,7 @@ struct Track: Codable, Identifiable, Hashable {
     }
     /// On-device, free, and private. The model downloads once through macOS.
     nonisolated static func transcribe(_ url: URL) async throws -> String {
+        guard #available(macOS 26, iOS 26, *) else { return try await legacyTranscribe(url) }
         guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: .current) else { throw AIError(errorDescription: "macOS can't transcribe this language on this Mac yet.") }
         let t = SpeechTranscriber(locale: locale, preset: .transcription)
         if let req = try await AssetInventory.assetInstallationRequest(supporting: [t]) { try await req.downloadAndInstall() }
@@ -501,5 +502,17 @@ struct Track: Codable, Identifiable, Hashable {
         if let last = try await analyzer.analyzeSequence(from: file) { try await analyzer.finalizeAndFinish(through: last) }
         else { await analyzer.cancelAndFinishNow() }
         return try await text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    /// Older systems: SFSpeechRecognizer, on-device when the language supports it.
+    nonisolated static func legacyTranscribe(_ url: URL) async throws -> String {
+        guard let r = SFSpeechRecognizer(), r.isAvailable else { throw AIError(errorDescription: "Speech recognition isn't available for this language.") }
+        let req = SFSpeechURLRecognitionRequest(url: url); req.requiresOnDeviceRecognition = r.supportsOnDeviceRecognition
+        return try await withCheckedThrowingContinuation { c in
+            var done = false
+            r.recognitionTask(with: req) { res, err in
+                guard !done else { return }
+                if let err { done = true; c.resume(throwing: err) } else if let res, res.isFinal { done = true; c.resume(returning: res.bestTranscription.formattedString) }
+            }
+        }
     }
 }

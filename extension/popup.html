@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root{--bg:#F6F8F7;--card:#fff;--ink:#141716;--mute:#5F6763;--line:#E3E8E5;--brand:#2E9E74}
+@media (prefers-color-scheme:dark){:root{--bg:#0C0F0E;--card:#151918;--ink:#F2F4F3;--mute:#9BA39F;--line:#232927;--brand:#7FD3AF}}
+body{font:14px system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);margin:0;width:300px;padding:16px}
+h1{font:600 22px Georgia,serif;margin:0 0 4px} .mute{color:var(--mute)} .card{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:12px}
+button{font:inherit;border:0;border-radius:999px;padding:8px 14px;background:var(--brand);color:#fff;font-weight:600;cursor:pointer} button.ghost{background:none;color:var(--mute)}
+.row{display:flex;justify-content:space-between;padding:4px 0} label{display:flex;gap:8px;align-items:center;margin-top:12px}
+</style>
+<h1>Bearing Focus</h1><div id="status" class="mute"></div>
+<div style="margin-top:12px;display:flex;gap:6px" id="actions"></div>
+<label><input type="checkbox" id="shorts"> Always block YouTube Shorts</label>
+<div class="card"><b>Distracting sites today</b><div id="today"></div><div class="mute" id="week" style="margin-top:6px"></div></div>
+<script src="popup.js"></script>

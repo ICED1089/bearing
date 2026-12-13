@@ -16,6 +16,7 @@ if (!posthog && process.env.NODE_ENV !== 'production') {
 export const MODELS = ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-opus-5.5']
 
 export default async function handler(req, res) {
+  if (req.method === 'OPTIONS') return res.status(204).end() // CORS preflight from the Windows app; headers in vercel.json
   const a = await account(req, 'webKey').catch(() => null)
   if (!a) return res.status(401).json({ error: { message: 'Sign in again: open Bearing › Settings › Open on the Web once.' } })
   if (req.method === 'GET') return res.json({ data: MODELS.map(id => ({ id })) })

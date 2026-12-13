@@ -63,3 +63,36 @@ final class Anchor: NSObject, ASWebAuthenticationPresentationContextProviding {
     }
 }
 #endif
+
+#if os(macOS)
+/// Tells the Bearing browser extension whether a focus session is running: GET http://127.0.0.1:47321/focus.
+/// Local only, idle until asked; the extension checks about once a minute.
+final class FocusBeacon: @unchecked Sendable {
+    static let shared = FocusBeacon(), port: UInt16 = 47321
+    private var listener: NWListener?
+    @MainActor static var state = Data("{\"active\":false}".utf8)
+    @MainActor static func update() {
+        let f = Focus.shared, p = Store.shared.data.prefs
+        let until = f.active && f.mode != .stopwatch && f.phase == .work ? Date().addingTimeInterval(f.phaseLeft).timeIntervalSince1970 * 1000 : 0
+        let o: [String: Any] = ["active": f.active && f.phase == .work && !f.paused, "until": until, "sites": p.blockSites]
+        state = (try? JSONSerialization.data(withJSONObject: o)) ?? state
+    }
+    @MainActor func start() {
+        let p = NWParameters.tcp
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Self.port)!)
+        guard let l = try? NWListener(using: p) else { return }   // another copy already serves it
+        l.newConnectionHandler = { conn in
+            conn.start(queue: .main)
+            conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) { _, _, _, _ in
+                MainActor.assumeIsolated {
+                    FocusBeacon.update()
+                    let b = FocusBeacon.state
+                    var r = Data("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nContent-Length: \(b.count)\r\nConnection: close\r\n\r\n".utf8); r.append(b)
+                    conn.send(content: r, completion: .contentProcessed { _ in conn.cancel() })
+                }
+            }
+        }
+        l.start(queue: .main); listener = l
+    }
+}
+#endif

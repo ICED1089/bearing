@@ -340,6 +340,12 @@ struct AgentSettings: View {
         #else
         let local = false
         #endif
+        Section {
+            Button("Copy Sign-In Key") {
+                if Store.shared.data.prefs.webKey == nil { Store.shared.data.prefs.webKey = Web.newKey(); Task { await Sync.push() } }
+                copyText(Web.bearer(Store.shared.data.prefs.webKey) ?? "")
+            }.disabled(Store.shared.data.prefs.profile?.email == nil)
+        } header: { Text("Windows and the web") } footer: { Text("Paste this key into Bearing for Windows or \(Web.url)/app to sign in. Keep it private.").font(.app(.caption)).foregroundStyle(.secondary) }
         if a.enabled || !local {
             Section("Permissions") {
                 ForEach(Agents.scopes, id: \.key) { s in

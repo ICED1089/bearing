@@ -1,34 +1,45 @@
 import WidgetKit
 import SwiftUI
+#if os(iOS)
 import ActivityKit
+#endif
 import AppIntents
 
 @main struct BearingWidgets: WidgetBundle {
-    var body: some Widget { TodayWidget(); FocusLiveActivity(); FocusControl(); AddTaskControl(); CoachControl() }
+    var body: some Widget {
+        TodayWidget()
+        #if os(iOS)
+        FocusLiveActivity()
+        if #available(iOS 18, *) { FocusControl(); AddTaskControl(); CoachControl() }
+        #endif
+    }
 }
 
+#if os(iOS)
 // MARK: Control Center, Lock Screen and Action button: the phone's stand-in for the Mac menu bar.
-struct FocusControl: ControlWidget {
+@available(iOS 18, *) struct FocusControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "control.focus") {
             ControlWidgetButton(action: OpenURLIntent(URL(string: "bearing://focus")!)) { Label("Focus", systemImage: "timer") }
         }.displayName("Start Focus").description("Open the focus timer.")
     }
 }
-struct AddTaskControl: ControlWidget {
+@available(iOS 18, *) struct AddTaskControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "control.task") {
             ControlWidgetButton(action: OpenURLIntent(URL(string: "bearing://tasks")!)) { Label("Add Task", systemImage: "plus.circle") }
         }.displayName("Add Task").description("Open Tasks to add one.")
     }
 }
-struct CoachControl: ControlWidget {
+@available(iOS 18, *) struct CoachControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "control.coach") {
             ControlWidgetButton(action: OpenURLIntent(URL(string: "bearing://coach")!)) { Label("Coach", systemImage: "sparkles") }
         }.displayName("Ask Coach").description("Open the coach.")
     }
 }
+
+#endif
 
 // MARK: Type: Avenir Next for words, New York for numbers, the same pairing as the app.
 private extension Font {
@@ -52,12 +63,17 @@ struct Provider: TimelineProvider {
     }
 }
 
+#if os(iOS)
+private let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline]
+#else
+private let families: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge]
+#endif
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "today", provider: Provider()) { TodayView(e: $0) }
             .configurationDisplayName("Today")
             .description("Your score, what's next, and what's due.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+            .supportedFamilies(families)
     }
 }
 
@@ -88,7 +104,7 @@ struct TodayView: View {
             default: medium
             }
         }
-        .containerBackground(for: .widget) { Color(.systemBackground) }
+        .containerBackground(for: .widget) { Color.widgetBG }
         .widgetURL(URL(string: "bearing://today"))
     }
 
@@ -148,6 +164,7 @@ struct TodayView: View {
     private func tint(_ b: WidgetSnap.Item) -> Color { mode == .fullColor ? Color(hexString: b.color) : .primary }
 }
 
+#if os(iOS)
 // MARK: Focus Live Activity + Dynamic Island
 struct FocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
@@ -220,4 +237,13 @@ private struct LockFocus: View {
             if !s.round.isEmpty { Text(s.round).font(.ui(12)).foregroundStyle(.white.opacity(0.7)) }
         }
     }
+}
+#endif
+
+extension Color {
+    #if os(macOS)
+    static let widgetBG = Color(nsColor: .windowBackgroundColor)
+    #else
+    static let widgetBG = Color(.systemBackground)
+    #endif
 }
