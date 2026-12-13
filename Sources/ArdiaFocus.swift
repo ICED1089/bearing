@@ -194,7 +194,7 @@ private enum ArdiaCLI {
                 }
                 if p.isRunning { p.terminate() }
             } catch {
-                if let p = eventProcess, p.isRunning { p.terminate() }
+                if current(token), let p = eventProcess, p.isRunning { p.terminate() }
             }
             guard current(token) else { return }
             eventProcess = nil
