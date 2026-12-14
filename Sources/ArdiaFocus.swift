@@ -242,7 +242,8 @@ private enum ArdiaCLI {
             // Do not raise Ardia while the user is working in another app.
             // The window correction is triggered again when Ardia becomes frontmost.
             let front = NSWorkspace.shared.frontmostApplication
-            let ardiaFront = front?.bundleIdentifier == "dev.ardia.app"
+            let ardiaFront = front?.bundleIdentifier == "dev.ardia.browser"
+                || front?.bundleIdentifier == "dev.ardia.app"
                 || front?.bundleIdentifier == "dev.ardia"
                 || front?.localizedName == "Ardia"
             protecting = true
