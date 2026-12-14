@@ -1,11 +1,14 @@
 #!/bin/bash
-# Builds Bearing with just Xcode's command line tools. No paid developer account needed.
-# ./build.sh [--open] [--dmg] [--test]
+# Builds Bearing with the full Xcode Swift toolchain. No paid developer account needed.
+# ./build.sh [--no-widgets] [--open] [--dmg] [--test]
 set -euo pipefail
 cd "$(dirname "$0")"
 V=2.6.0
 A="$HOME/Applications/Bearing.app"
 B="build/Bearing"
+# Skip the optional widget extension; SwiftUI macros still require the full Xcode toolchain.
+NO_WIDGETS=0
+for arg in "$@"; do [[ "$arg" == "--no-widgets" ]] && NO_WIDGETS=1; done
 mkdir -p build
 # Google sign-in client. Kept out of the public repo, so only builds with google-client.local can sign in.
 GOOGLE_ID=""; GOOGLE_SECRET=""
@@ -43,15 +46,20 @@ cat > "$A/Contents/Info.plist" <<EOF
 <key>NSAppleEventsUsageDescription</key><string>Bearing plays and pauses Spotify or Apple Music during focus sessions.</string>
 </dict></plist>
 EOF
-# Desktop widgets: an Xcode-built extension inside the app, sharing a team-prefixed app group.
-(cd iOS && xcodegen generate -q && xcodebuild -project Bearing.xcodeproj -scheme BearingMacWidgets -configuration Release -derivedDataPath ../build/xc CODE_SIGNING_ALLOWED=NO ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO -quiet build) || exit 1
-mkdir -p "$A/Contents/PlugIns"; rm -rf "$A/Contents/PlugIns/BearingWidgets.appex"
-cp -R build/xc/Build/Products/Release/BearingWidgets.appex "$A/Contents/PlugIns/"
-# A stable identity keeps Keychain and firewall approvals across rebuilds; ad-hoc signing makes macOS ask again every build.
-ID=${ID:-$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | sed 's/.*"\(.*\)"/\1/')}
-codesign -fs "${ID:--}" --entitlements iOS/Widgets/MacWidgets.entitlements "$A/Contents/PlugIns/BearingWidgets.appex"
-printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.application-groups</key><array><string>9556SWHS6Q.com.tapariapurv.bearing</string></array></dict></plist>' > build/app.entitlements
-codesign -fs "${ID:--}" --entitlements build/app.entitlements "$A"
+# The widget extension requires the full Xcode app. The main Bearing app does not.
+ID="${ID:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}' || true)}"
+if [[ "$NO_WIDGETS" == "0" ]]; then
+  (cd iOS && xcodegen generate -q && xcodebuild -project Bearing.xcodeproj -scheme BearingMacWidgets -configuration Release -derivedDataPath ../build/xc CODE_SIGNING_ALLOWED=NO ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO -quiet build) || exit 1
+  mkdir -p "$A/Contents/PlugIns"; rm -rf "$A/Contents/PlugIns/BearingWidgets.appex"
+  cp -R build/xc/Build/Products/Release/BearingWidgets.appex "$A/Contents/PlugIns/"
+  codesign -fs "${ID:--}" --entitlements iOS/Widgets/MacWidgets.entitlements "$A/Contents/PlugIns/BearingWidgets.appex"
+  printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.application-groups</key><array><string>9556SWHS6Q.com.tapariapurv.bearing</string></array></dict></plist>' > build/app.entitlements
+  codesign -fs "${ID:--}" --entitlements build/app.entitlements "$A"
+else
+  # No widget extension means no Xcode project generation, xcodebuild, or App Group entitlement is needed.
+  codesign -fs "${ID:--}" "$A"
+  echo "Built Bearing without desktop widgets."
+fi
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$A"
 
 for arg in "$@"; do case "$arg" in

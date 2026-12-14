@@ -1,0 +1,46 @@
+name: Build Bearing for Apple Silicon
+
+on:
+  push:
+    branches:
+      - feature/ardia-tab-focus
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and self-test (remote macOS)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify the full Apple toolchain is available on the runner
+        run: |
+          set -euo pipefail
+          xcode-select -p
+          swift --version
+          xcrun --find swiftc
+          if [[ "$(xcode-select -p)" == "/Library/Developer/CommandLineTools" ]]; then
+            echo "This runner needs the full Xcode toolchain for SwiftUIMacros."
+            exit 1
+          fi
+
+      - name: Build Bearing without optional desktop widgets
+        run: ./build.sh --no-widgets --test
+
+      - name: Package the Apple Silicon app
+        run: |
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent "$HOME/Applications/Bearing.app" "$RUNNER_TEMP/Bearing-macOS-arm64.zip"
+
+      - name: Upload installable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bearing-macOS-arm64
+          path: ${{ runner.temp }}/Bearing-macOS-arm64.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -452,6 +452,13 @@ extension Snapshot {
     var a = AppData(); a.goals = [Goal(title: "G")]; a.outbox = [TodoistCommand(type: "item_add", args: ["due": .object(["date": "x"]), "n": .null, "p": .int(4)])]
     let back = try? Store.decoder.decode(AppData.self, from: Store.encoder.encode(a))
     check(back?.goals.first?.title == "G" && back?.outbox == a.outbox, "data round trip")
+    // Ardia focus policy: no browser or real CLI required.
+    let ardiaTabs = try! JSONDecoder().decode([ArdiaWindowSnapshot].self, from: Data(ArdiaFocusPolicy.fixture.utf8))
+    check(ArdiaFocusPolicy.target(in: ardiaTabs, allowed: ["tab-work"])?.tab == "tab-work", "Ardia restores an allowed tab")
+    check(ArdiaFocusPolicy.target(in: ardiaTabs, allowed: ["tab-no"]) == nil, "Ardia fails open when all selected tabs are missing")
+    check(ArdiaFocusPolicy.target(in: ardiaTabs, allowed: ["tab-distract", "tab-work"]) == nil, "Ardia leaves allowed tabs alone")
+    check(ArdiaFocusPolicy.target(in: ardiaTabs, allowed: ["tab-other"])?.window == "w-other", "Ardia supports an allowed tab in another window")
+    check(ArdiaFocusPolicy.blank("about:blank") && !ArdiaFocusPolicy.blank("https://example.com"), "Ardia closes only still-blank new tabs")
     // Timer
     let f = Focus.shared
     Store.shared.data.prefs.workMinutes = 25; Store.shared.data.prefs.breakMinutes = 5; Store.shared.data.prefs.longBreakMinutes = 15; Store.shared.data.prefs.cycles = 2

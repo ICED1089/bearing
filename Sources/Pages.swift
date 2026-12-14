@@ -769,6 +769,9 @@ struct FocusPage: View {
                         }
                         Text(focus.active ? focus.display : idleDisplay).font(.app(size: 64, weight: .bold)).monospacedDigit().foregroundStyle(focus.active ? ring.ink : Color.primary)
                     }.frame(width: 260, height: 260).animation(.easeOut(duration: 0.3), value: focus.progress)
+#if os(macOS)
+                    ArdiaFocusCard().frame(maxWidth: 520)
+#endif
                     if focus.active {
                         if focus.mode == .pomodoro { Text("Round \(focus.cycle) of \(store.data.prefs.cycles)").foregroundStyle(.secondary) }
                         TimerButtons()
