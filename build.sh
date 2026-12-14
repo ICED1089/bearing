@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds Bearing with just Xcode's command line tools. No paid developer account needed.
+# Builds Bearing with the full Xcode Swift toolchain. No paid developer account needed.
 # ./build.sh [--no-widgets] [--open] [--dmg] [--test]
 set -euo pipefail
 cd "$(dirname "$0")"
 V=2.6.0
 A="$HOME/Applications/Bearing.app"
 B="build/Bearing"
-# Skip the widget extension when only Command Line Tools are installed.
+# Skip the optional widget extension; SwiftUI macros still require the full Xcode toolchain.
 NO_WIDGETS=0
 for arg in "$@"; do [[ "$arg" == "--no-widgets" ]] && NO_WIDGETS=1; done
 mkdir -p build
@@ -58,7 +58,7 @@ if [[ "$NO_WIDGETS" == "0" ]]; then
 else
   # No widget extension means no Xcode project generation, xcodebuild, or App Group entitlement is needed.
   codesign -fs "${ID:--}" "$A"
-  echo "Built Bearing without desktop widgets (Command Line Tools only)."
+  echo "Built Bearing without desktop widgets."
 fi
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$A"
 
