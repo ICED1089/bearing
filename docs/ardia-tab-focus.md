@@ -18,3 +18,18 @@ Bearing can use Ardia's official Command Line plugin to enforce a list of existi
 
 ## Verification on a Mac
 Build with the existing build.sh (requires Xcode and XcodeGen). The existing --selftest exercises the pure tab-selection policy without opening Ardia. On macOS, test a stopwatch and a two-round Pomodoro with at least two allowed tabs and two disallowed tabs. Switch tabs; try Cmd+T; open a link in a new tab; pause/resume; enter and leave a break; close allowed tabs; turn off CLI control; switch to a different Mac app; test two normal windows. Verify that existing tabs are not closed, that no focus is stolen from other apps, that the timer still records time, and that no further corrections happen after the session ends. Check that the original app and website blocker still works independently.
+
+
+## Build without the Xcode IDE
+
+The macOS app can be built with Apple's Command Line Tools. The optional desktop widget extension is the only part of this script that needs the full Xcode app and XcodeGen.
+
+```bash
+xcode-select -p
+swift --version
+./build.sh --no-widgets --test --open
+```
+
+`--no-widgets` skips project generation, `xcodebuild`, the widget extension and its App Group entitlement. It still builds and signs the native Bearing app. Widgets will not be installed in this build. The `--test` option runs Bearing's built-in self-tests; `--open` launches the app after they pass.
+
+The build uses the Mac's existing Apple Silicon Swift compiler and macOS SDK. It writes the app to `~/Applications/Bearing.app` and build products to this repository's `build/` directory. No simulator or Xcode IDE is needed.
