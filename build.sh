@@ -47,7 +47,7 @@ cat > "$A/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 # The widget extension requires the full Xcode app. The main Bearing app does not.
-ID="${ID:-$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 "Apple Development" | sed 's/.*"\\(.*\\)"/\\1/' || true)}"
+ID="${ID:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development/ {print $2; exit}' || true)}"
 if [[ "$NO_WIDGETS" == "0" ]]; then
   (cd iOS && xcodegen generate -q && xcodebuild -project Bearing.xcodeproj -scheme BearingMacWidgets -configuration Release -derivedDataPath ../build/xc CODE_SIGNING_ALLOWED=NO ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO -quiet build) || exit 1
   mkdir -p "$A/Contents/PlugIns"; rm -rf "$A/Contents/PlugIns/BearingWidgets.appex"
