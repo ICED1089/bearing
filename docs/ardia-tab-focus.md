@@ -20,16 +20,19 @@ Bearing can use Ardia's official Command Line plugin to enforce a list of existi
 Build with the existing build.sh (requires Xcode and XcodeGen). The existing --selftest exercises the pure tab-selection policy without opening Ardia. On macOS, test a stopwatch and a two-round Pomodoro with at least two allowed tabs and two disallowed tabs. Switch tabs; try Cmd+T; open a link in a new tab; pause/resume; enter and leave a break; close allowed tabs; turn off CLI control; switch to a different Mac app; test two normal windows. Verify that existing tabs are not closed, that no focus is stolen from other apps, that the timer still records time, and that no further corrections happen after the session ends. Check that the original app and website blocker still works independently.
 
 
-## Build without the Xcode IDE
 
-The macOS app can be built with Apple's Command Line Tools. The optional desktop widget extension is the only part of this script that needs the full Xcode app and XcodeGen.
+## Build without installing Xcode on your Mac
 
-```bash
-xcode-select -p
-swift --version
-./build.sh --no-widgets --test --open
+Swift 6.4 changed SwiftUI's `@State` into a compiler macro. The macro implementation (`SwiftUIMacros`) ships with the full Xcode toolchain, not the standalone Command Line Tools package. A local build using only `/Library/Developer/CommandLineTools` therefore fails with:
+
+```
+external macro implementation type 'SwiftUIMacros.StateMacro' could not be found
 ```
 
-`--no-widgets` skips project generation, `xcodebuild`, the widget extension and its App Group entitlement. It still builds and signs the native Bearing app. Widgets will not be installed in this build. The `--test` option runs Bearing's built-in self-tests; `--open` launches the app after they pass.
+This is a toolchain limitation, not a Bearing source error. The follow-on `self is immutable` messages are cascading errors from the missing macro expansion.
 
-The build uses the Mac's existing Apple Silicon Swift compiler and macOS SDK. It writes the app to `~/Applications/Bearing.app` and build products to this repository's `build/` directory. No simulator or Xcode IDE is needed.
+The `--no-widgets` flag skips XcodeGen and the separate widget-extension build, but it does **not** remove the full Xcode requirement for compiling Bearing's SwiftUI app.
+
+To avoid installing Xcode locally, use the GitHub Actions workflow **Build Bearing for Apple Silicon**. It builds on a GitHub-hosted Apple Silicon macOS runner with the full Xcode toolchain, runs Bearing's self-tests, and uploads `Bearing-macOS-arm64.zip` as an artifact. Download the artifact from the workflow run's **Artifacts** section and unzip it on your Mac. The artifact contains the app without the optional desktop widget extension.
+
+The workflow is triggered by pushes to `feature/ardia-tab-focus` and can also be started manually from the repository's Actions tab. The uploaded artifact is retained for 14 days.
